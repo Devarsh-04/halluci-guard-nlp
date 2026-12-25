@@ -136,15 +136,18 @@ The coursework notes from v5 (`data/visa_knowledge_base.jsonl`, 120 passages) ar
 
 Setup: SciFact claims with oracle evidence (annotated rationale sentences, or the cited abstracts when a claim has no annotated evidence). This measures verification only, not retrieval, and SciFact is scientific text. Labels: Support, Contradict, no evidence. The development split has no claims with both support and refute labels, so every conflict output on it is a false conflict.
 
-Rules and thresholds were chosen on the train split (809 claims) and then checked on dev (300 claims). Dev was looked at once per candidate change, so treat later rows as slightly optimistic. `experiments/tune_scifact.py` reproduces the numbers (set `SCIFACT_DIR` to a folder holding the SciFact release's `claims_train.jsonl`, `claims_dev.jsonl` and `corpus.jsonl`); `python -m experiments.tune_scifact ablation` prints the ablation table.
+Rules and thresholds were chosen on the train split (809 claims) and then checked on dev (300 claims). Dev was looked at once per candidate change, so treat later rows as slightly optimistic. `experiments/tune_scifact.py` reproduces the numbers (set `SCIFACT_DIR` to a folder holding the SciFact release's `claims_train.jsonl`, `claims_dev.jsonl` and `corpus.jsonl`); `python -m experiments.tune_scifact ablation` prints the ablation table. Run `python -m experiments.tune_scifact dev` first to cache the model outputs, then `python -m experiments.oracle_rr` to add the reranker scores. Without the reranker scores, the **current** row silently comes out as macro F1 0.635 with 3 conflicts instead of 0.631 with 1.
 
 | Version | Dev accuracy | Dev macro F1 | Dev supported recall | Dev contradicted recall |
 |---|---:|---:|---:|---:|
 | First prototype (small NLI) | 49.3% | 0.442 | 18.5% | 32.8% |
 | Rules tuned on train (small NLI) | 55.3% | 0.513 | 33.9% | 32.8% |
 | Similarity gate instead of entity gate (small NLI) | 59.7% | 0.575 | 33.9% | 48.4% |
+| Larger NLI model, no rules (argmax baseline) | 66.3% | 0.669 | 40.3% | 73.4% |
 | Larger NLI model | 64.3% | 0.635 | 41.1% | 56.2% |
 | Conflicts need a relevant opposing passage (**current**) | 64.3% | 0.631 | 41.1% | 56.2% |
+
+The argmax baseline scores higher than the current rules on dev. The rules trade contradicted recall for fewer false refutes; the ablation below shows the cost.
 
 Rows after the first replay the decision rules over cached model outputs, which skips the claim extractor (it splits 4 of 300 dev claims).
 
@@ -250,7 +253,7 @@ Cost grows with the passage count because NLI runs on every claim-passage pair; 
 
 ### Domain check: visa pairs from v5
 
-The v5 coursework data was extracted from the notebooks: 120 Australian visa knowledge-base passages (`data/visa_knowledge_base.jsonl`, which the app searches by default) and 120 source/answer pairs (`experiments/visa_v5/hallucination_pairs.jsonl`) (60 grounded, 60 hallucinated: numerical changes, semantic changes, paraphrases and so on). `python -m experiments.visa_eval` runs 2.0 on them. A pair counts as "flagged" when the verdict is anything other than `SUPPORTED`.
+The v5 coursework data was extracted from the notebooks: 120 Australian visa knowledge-base passages (`data/visa_knowledge_base.jsonl`, no longer searched by default) and 120 source/answer pairs (`experiments/visa_v5/hallucination_pairs.jsonl`) (60 grounded, 60 hallucinated: numerical changes, semantic changes, paraphrases and so on). `python -m experiments.visa_eval` runs 2.0 on them. A pair counts as "flagged" when the verdict is anything other than `SUPPORTED`.
 
 | Evidence | Accuracy | Hallucination precision | Hallucination recall | Grounded answers wrongly flagged |
 |---|---:|---:|---:|---:|
@@ -293,7 +296,7 @@ Treat all of this as a smoke test. The pairs are synthetic, written by the v5 au
 
 ## Background: HalluciGuard v5 (coursework)
 
-The repository began as an NLP assessment at the University of Technology Sydney: a retrieval-augmented pipeline for Australian visa questions (SBERT + FAISS retrieval, cross-encoder reranking, Flan-T5-base generation, NLI/NER/embedding verification) evaluated on 120 curated passages and 120 synthetic hallucination pairs. Its notebooks are `HalluciGuard_v5_RESEARCH_FINAL.ipynb` and related files. The reported v5 weighted F1 of 1.00 for NLI and for the full pipeline was measured on that small synthetic set and should not be read as general performance.
+The repository began as an NLP assessment at the University of Technology Sydney: a retrieval-augmented pipeline for Australian visa questions (SBERT + FAISS retrieval, cross-encoder reranking, Flan-T5-base generation, NLI/NER/embedding verification) evaluated on 120 curated passages and 120 synthetic hallucination pairs. Its notebooks are `HalluciGuard_v5_RESEARCH_FINAL.ipynb` and related files. The reported v5 weighted F1 of 1.00 for NLI and for the full pipeline was measured on that small synthetic set and should not be read as general performance. The coursework splits keep augmented copies out of the test set, but they split by pair, not by source passage, so some test pairs share a source with training pairs, and the validation set was cut after augmentation. The notebook's own overlap check reports "Leakage risk: WARNING". This affects the trained baselines and tuned weights, not the pretrained NLI model.
 
 Team: Devarsh Varma, Agharn Singh Marjara.
 
