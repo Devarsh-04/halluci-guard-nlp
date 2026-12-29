@@ -239,3 +239,12 @@ def test_search_is_limited_to_the_visa_the_question_names(tmp_path):
     assert index.topics_in("Mars moons") == set()
     assert [p["id"] for p in index.search("Mars moons", 0, 5, {"600"})] == ["b:0"]
     assert "topic" not in index.passages[0] and "aliases" not in index.passages[0]
+    assert index.topics_in("How long do student visas last?") == {"500"}
+
+
+def test_index_cache_is_not_reused_for_a_different_corpus(corpus, tmp_path):
+    cache = tmp_path / "passage_index"
+    PassageIndex.build(corpus, WordEncoder(), cache=cache)
+    corpus.write_text('{"doc_id": 9, "title": "Ocean", "abstract": ["The ocean is water."]}')
+    rebuilt = PassageIndex.build(corpus, WordEncoder(), cache=cache)
+    assert [p["id"] for p in rebuilt.passages] == ["9:0"]
