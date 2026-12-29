@@ -176,7 +176,7 @@ def calibration():
                     committed.append((max(calibrated(
                         {"entailment": r["ent"], "contradiction": r["con"],
                          "neutral": max(1 - r["ent"] - r["con"], 0.0)}, name, temperature)
-                        for r in c["rows"]), c["gold"] == verdict))
+                        for r in c["rows"] if passage_verdict(r, FINAL) == verdict), c["gold"] == verdict))
             print(f"\n{split}, temperature {temperature}: {len(committed)} committed SUPPORTED/CONTRADICTED verdicts")
             print("| Confidence | Claims | Mean confidence | Accuracy |\n|---|---:|---:|---:|")
             ece = 0.0

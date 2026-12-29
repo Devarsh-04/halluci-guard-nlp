@@ -147,6 +147,8 @@ def test_clear_compounds_are_checked_as_separate_claims(parser, answer, expected
 
 @pytest.mark.parametrize("answer", [
     "Mars does not have rings and supports life.",
+    "Mars isn't red and cold.",
+    "Mars doesn\u2019t have rings and supports life.",
     "If Mars has water, it could support life.",
     "Mars has two moons or three moons.",
     "Mars is larger than Mercury and smaller than Earth.",
@@ -306,7 +308,7 @@ def test_conflict_needs_a_relevant_opposing_passage():
 
 
 def test_numbers_in_ignores_thousands_separators():
-    assert numbers_in("From AUD1,845.00 for up to 10 years") == {"1845.00", "10"}
+    assert numbers_in("From AUD1,845.00 for up to 10 years") == {1845.0, 10.0}
     assert numbers_in("no numbers here") == set()
 
 
@@ -321,3 +323,36 @@ def test_ranked_conflict_needs_the_opposing_passage_on_the_same_page():
         margin=0.99, ranked=True,
     )
     assert same_page["verdict"] == "CONFLICTING_EVIDENCE"
+
+
+def test_numbers_in_treats_equal_amounts_as_equal():
+    assert numbers_in("AUD 1,845") == numbers_in("AUD1,845.00")
+
+
+def test_overruled_passage_is_disclosed_in_the_explanation():
+    result = resolve_evidence([
+        passage("SUPPORTED", 0.99, 0.0), passage("CONTRADICTED", 0.0, 0.7),
+    ])
+    assert result["verdict"] == "SUPPORTED"
+    assert "1 passage contradicts it but did not outweigh" in result["explanation"]
+    assert "0 passages are inconclusive" in result["explanation"]
+    result = resolve_evidence(
+        [ranked("CONTRADICTED", 0.99, 9.0), ranked("SUPPORTED", 0.9, 5.0)],
+        margin=0.99, ranked=True,
+    )
+    assert "1 passage supports it but did not outweigh" in result["explanation"]
+
+
+def test_conflict_strength_and_relevance_must_come_from_the_same_passage():
+    result = resolve_evidence([
+        {**passage("SUPPORTED", 0.99, 0.0), "rerank_score": 9.0},
+        {**passage("CONTRADICTED", 0.0, 0.98), "rerank_score": 1.0},
+        {**passage("CONTRADICTED", 0.0, 0.65), "rerank_score": 5.0},
+    ])
+    assert result["verdict"] == "SUPPORTED"
+
+
+def test_installed_torch_can_load_the_nli_architecture():
+    from transformers import DebertaV2ForSequenceClassification
+
+    assert DebertaV2ForSequenceClassification

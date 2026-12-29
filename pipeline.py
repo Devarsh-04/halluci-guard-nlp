@@ -38,6 +38,7 @@ def split_sentence(sentence):
         "both", "may", "might", "could", "would", "should", "can", "must",
         "will", "shall", "only", "always", "sometimes", "probably", "than",
         "respectively", "reportedly", "allegedly", "apparently", "possibly",
+        "n't", "n\u2019t",
     }
     conditional = any(token.lower_ in {"if", "unless", "whether"}
                       or token.dep_ == "advcl" for token in sentence)
@@ -169,7 +170,7 @@ def aggregate_verdict(claims):
 
 
 def numbers_in(text):
-    return set(re.findall(r"\d+(?:\.\d+)?", text.replace(",", "")))
+    return {float(n) for n in re.findall(r"\d+(?:\.\d+)?", text.replace(",", ""))}
 
 
 def contradiction_counts(probability, similarity, relevance, retrieved):
@@ -208,6 +209,8 @@ def resolve_evidence(evidence, margin=CONFLICT_MARGIN, ranked=False):
     passage from the same source page to both reach the margin."""
     supported = [item for item in evidence if item["verdict"] == "SUPPORTED"]
     contradicted = [item for item in evidence if item["verdict"] == "CONTRADICTED"]
+    inconclusive_count = len(evidence) - len(supported) - len(contradicted)
+    overruled = 0
     if supported and contradicted:
         if ranked:
             lead = next(i for i in evidence if i["verdict"] in ("SUPPORTED", "CONTRADICTED"))
@@ -218,6 +221,7 @@ def resolve_evidence(evidence, margin=CONFLICT_MARGIN, ranked=False):
                 for i in opposing
             )
             if not conflict:
+                overruled = len(opposing)
                 if lead["verdict"] == "SUPPORTED":
                     contradicted = []
                 else:
@@ -226,17 +230,17 @@ def resolve_evidence(evidence, margin=CONFLICT_MARGIN, ranked=False):
             relevant = lambda i: i.get("rerank_score", math.inf) >= CONFLICT_MIN_RELEVANCE
             support_strength = max(passage_strength(i) for i in supported)
             contradiction_strength = max(passage_strength(i) for i in contradicted)
-            conflict = (
-                any(relevant(i) for i in supported)
-                and any(relevant(i) for i in contradicted)
-                and min(support_strength, contradiction_strength) >= margin
+            conflict = all(
+                any(relevant(i) and passage_strength(i) >= margin for i in side)
+                for side in (supported, contradicted)
             )
             if not conflict:
+                overruled = len(contradicted if support_strength > contradiction_strength
+                                else supported)
                 if support_strength > contradiction_strength:
                     contradicted = []
                 else:
                     supported = []
-    inconclusive_count = len(evidence) - len(supported) - len(contradicted)
 
     def passage_count(count):
         return f"{count} passage{'s' if count != 1 else ''}"
@@ -260,15 +264,20 @@ def resolve_evidence(evidence, margin=CONFLICT_MARGIN, ranked=False):
         verdict = "SUPPORTED"
         explanation = (
             f"{passage_action(len(supported), 'supports', 'support')} this claim; "
-            f"none of the assessed passages contradicts it, and "
-            f"{inconclusive_summary}."
+            + (f"{passage_action(overruled, 'contradicts', 'contradict')} it but "
+               "did not outweigh the support, and " if overruled else
+               "none of the assessed passages contradicts it, and ")
+            + f"{inconclusive_summary}."
         )
     elif contradicted:
         verdict = "CONTRADICTED"
         explanation = (
             f"{passage_action(len(contradicted), 'contradicts', 'contradict')} "
-            "this claim; none of the assessed passages supports it, and "
-            f"{inconclusive_summary}."
+            "this claim; "
+            + (f"{passage_action(overruled, 'supports', 'support')} it but "
+               "did not outweigh the contradiction, and " if overruled else
+               "none of the assessed passages supports it, and ")
+            + f"{inconclusive_summary}."
         )
     else:
         verdict = "INSUFFICIENT_EVIDENCE"
@@ -351,7 +360,8 @@ class VerificationPipeline:
     def verify(self, question, answer, evidence, retrieved=False):
         import numpy as np
 
-        claims = extract_claims(self.nlp(answer))
+        claims = ([{"id": "claim_1", "text": answer}] if retrieved
+                  else extract_claims(self.nlp(answer)))
         texts = [item["text"] for item in evidence]
         embeddings = self.encoder.encode(texts, normalize_embeddings=True)
         claim_embeddings = self.encoder.encode(

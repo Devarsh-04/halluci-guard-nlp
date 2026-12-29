@@ -2,7 +2,6 @@ import json
 from collections import Counter
 from pathlib import Path
 
-import pipeline
 from pipeline import VerificationPipeline, resolve_evidence
 
 LABELS = ["SUPPORTED", "CONTRADICTED", "CONFLICTING_EVIDENCE", "INSUFFICIENT_EVIDENCE"]
@@ -17,8 +16,7 @@ def main(name="conflict_set"):
         assessed.append(pipe.verify("", item["claim"], evidence)["claims"][0]["evidence"])
     print("| Conflict margin | Accuracy | Conflict precision | Conflict recall | Support recall | Contradiction recall |")
     for margin in (0.0, 0.5, 0.8, 0.9, 0.95, 0.99):
-        pipeline.CONFLICT_MARGIN = margin
-        pairs = [(item["gold"], resolve_evidence(ev)["verdict"]) for item, ev in zip(items, assessed)]
+        pairs = [(item["gold"], resolve_evidence(ev, margin)["verdict"]) for item, ev in zip(items, assessed)]
         counts = Counter(pairs)
         predicted = sum(n for (_, q), n in counts.items() if q == "CONFLICTING_EVIDENCE")
         gold = sum(n for (g, _), n in counts.items() if g == "CONFLICTING_EVIDENCE")
@@ -28,7 +26,7 @@ def main(name="conflict_set"):
         if margin == 0.95:
             print("confusion at 0.95 (gold -> predicted):", dict(counts))
             for item, ev in zip(items, assessed):
-                got = resolve_evidence(ev)["verdict"]
+                got = resolve_evidence(ev, margin)["verdict"]
                 if got != item["gold"]:
                     print("  miss:", item["gold"][:4], "->", got[:4], "|", item["claim"])
 

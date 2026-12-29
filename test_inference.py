@@ -191,3 +191,11 @@ def test_concurrent_requests_match_sequential_results():
     with ThreadPoolExecutor(8) as pool:
         concurrent = list(pool.map(run, range(32)))
     assert all(result == sequential[i % len(cases)] for i, result in enumerate(concurrent))
+
+
+def test_retrieved_claim_is_checked_whole():
+    from api import get_pipeline
+
+    claim = "Two controls were matched per case on year of birth and month of blood draw."
+    result = get_pipeline().verify("", claim, [{"id": "a:0", "text": claim}], retrieved=True)
+    assert [c["text"] for c in result["claims"]] == [claim]

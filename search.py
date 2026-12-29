@@ -1,3 +1,4 @@
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -37,17 +38,20 @@ class PassageIndex:
         """Subclasses whose aliases appear in the text; empty when none do."""
         text = text.lower()
         return set().union(*(topics for alias, topics in self.aliases.items()
-                             if re.search(rf"\b{re.escape(alias)}\b", text)))
+                             if re.search(rf"\b{re.escape(alias)}s?\b", text)))
 
     @classmethod
     def build(cls, corpus_path, encoder, cache=None):
         """Index two-sentence windows of a JSONL corpus with doc_id, title and
         abstract (a list of sentences), the SciFact format."""
-        cache = Path(cache) if cache else None
-        if cache and cache.with_suffix(".json").exists():
-            passages = json.loads(cache.with_suffix(".json").read_text())
-            return cls(passages, np.load(cache.with_suffix(".npy")), encoder)
         paths = [corpus_path] if isinstance(corpus_path, (str, Path)) else corpus_path
+        if cache:
+            digest = hashlib.sha256(b"".join(Path(p).read_bytes() for p in paths)).hexdigest()[:12]
+            cached_passages, cached_embeddings = (
+                Path(f"{cache}-{digest}{suffix}") for suffix in (".json", ".npy"))
+            if cached_passages.exists():
+                return cls(json.loads(cached_passages.read_text()),
+                           np.load(cached_embeddings), encoder)
         passages = []
         for path in paths:
             with open(path) as f:
@@ -70,8 +74,8 @@ class PassageIndex:
             normalize_embeddings=True, show_progress_bar=False,
         )
         if cache:
-            cache.with_suffix(".json").write_text(json.dumps(passages))
-            np.save(cache.with_suffix(".npy"), embeddings)
+            np.save(cached_embeddings, embeddings)
+            cached_passages.write_text(json.dumps(passages))
         return cls(passages, embeddings, encoder)
 
     def search(self, query, start, count, topics=()):
