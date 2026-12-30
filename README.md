@@ -260,9 +260,9 @@ The v5 coursework data was extracted from the notebooks: 120 Australian visa kno
 | Evidence | Accuracy | Hallucination precision | Hallucination recall | Grounded answers wrongly flagged |
 |---|---:|---:|---:|---:|
 | The pair's own source passage | 97.5% | 96.7% | 98.3% | 2 of 60 |
-| Retrieved from the 120-passage knowledge base | 85.8% | 78.7% | 98.3% | 16 of 60 |
+| Retrieved from the 120-passage knowledge base | 90.8% | 84.5% | 100.0% | 11 of 60 |
 
-With its source passage, 2.0 caught 29 of 30 numerical and 26 of 26 semantic hallucinations. The retrieval row is lower (it was 73.3% with the first search rules, before relevance gating), but read it carefully: the pairs' source sentences are short paraphrases, not the knowledge-base text, so a grounded answer is often not fully covered by what retrieval finds. That row measures knowledge-base coverage as much as verification.
+With its source passage, 2.0 caught 29 of 30 numerical and 26 of 26 semantic hallucinations. The retrieval row is lower (it was 73.3% with the first search rules, before relevance gating), but read it carefully: the pairs' source sentences are short paraphrases, not the knowledge-base text, so a grounded answer is often not fully covered by what retrieval finds. That row measures knowledge-base coverage as much as verification. Of the 60 hallucinated answers it flagged, 37 were `CONTRADICTED` and 23 were `INSUFFICIENT_EVIDENCE`.
 
 Treat all of this as a smoke test. The pairs are synthetic, written by the v5 authors, and they are small; the knowledge base is not authoritative, dated or checked against Home Affairs. Nothing here shows the system is safe for real visa questions. That needs a real, dated corpus and an expert-labelled evaluation set.
 
